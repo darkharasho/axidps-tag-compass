@@ -28,7 +28,7 @@
 <script>
   "use strict";
   const T = window.tagCompass, track = T.tracker();
-  let settings = {}, squad = null, game = null, lastMarkers = "";
+  let settings = {}, squad = null, game = null, pos = null, lastMarkers = "";
   // The dial's ticks, every 45°.
   document.getElementById("ticks").innerHTML = Array.from({length: 8}, (_, i) =>
     `<line class="tick" x1="52" y1="6" x2="52" y2="${i % 2 ? 10 : 13}" transform="rotate(${i * 45} 52 52)"/>`).join("");
@@ -40,6 +40,7 @@
     const w = document.getElementById("w"), dist = document.getElementById("dist"), note = document.getElementById("note");
     let cls = r.state, d = "–", n = "";
     if (!wvwOk()) { cls = "off"; n = "WvW only"; }
+    else if (game && game.map_open) { cls = "off"; n = "Map open"; }
     else if (r.state === "none") n = "No commander";
     else if (r.state === "self") n = "You're the tag";
     else if (r.state === "away") n = "Tag out of range";
@@ -64,10 +65,13 @@
     if (m.length) axidps.world.set(m); else axidps.world.clear();
   }
 
-  axidps.on("settings", s => { settings = s || {}; lastMarkers = ""; mark(); });
-  axidps.on("game", g => { game = g; mark(); });
-  axidps.on("squad", s => { squad = s; mark(); });
-  axidps.on("position", p => { if (squad) show(track.update(p, squad)); });
+  // The dial follows every change, not only movement: the position feed is quiet while you stand
+  // still, but the tag can drop, the squad can go, or a setting can change meanwhile.
+  const redraw = () => show(track.update(pos, squad));
+  axidps.on("settings", s => { settings = s || {}; lastMarkers = ""; mark(); redraw(); });
+  axidps.on("game", g => { game = g; mark(); redraw(); });
+  axidps.on("squad", s => { squad = s; mark(); redraw(); });
+  axidps.on("position", p => { pos = p; redraw(); });
   axidps.ready(() => {
     const ev = axidps.events || [];
     if (!ev.includes("position") || !ev.includes("squad")) document.getElementById("note").textContent = "Needs a newer axidps";

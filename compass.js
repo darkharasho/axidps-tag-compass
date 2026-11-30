@@ -47,12 +47,15 @@
   // "live" (seen now), "stale" (out of range: the last place seen), "away" (never seen since
   // they took the tag), "self" (you are the commander) or "none" (no commander).
   function tracker() {
-    let who = null, last = null;
+    let who = null, last = null, lastMap = null;
     return {
       update(position, squad) {
         const cmd = squad && squad.commander;
         if (!cmd) { who = null; last = null; return {state: "none"}; }
         if (cmd !== who) { who = cmd; last = null; }
+        // A spot seen on another map means nothing here.
+        const map = position ? position.map : null;
+        if (map != null && map !== lastMap) { last = null; lastMap = map; }
         const list = position && Array.isArray(position.squad) ? position.squad : [];
         const mine = list.find(s => s.me);
         if ((mine && mine.account === cmd) || (squad.members || []).some(m => m.me && m.account === cmd)) return {state: "self"};

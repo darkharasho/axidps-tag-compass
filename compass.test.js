@@ -70,3 +70,18 @@ test("target: the commander's position, kept when out of range", () => {
   r = t.update(pos([{account: ":me.1", me: true, pos: [0, 0, 0]}]), {commander: ":me.1"});
   assert.deepStrictEqual(r, {state: "self"}, "you are the commander");
 });
+
+test("last_seen_spot_is_per_map", () => {
+  const t = C.tracker();
+  const sq = {commander: ":d.5", members: []};
+  const pos = (map, list) => ({map, avatar: {pos: [0, 0, 0]}, camera: {front: [0, 0, 1]}, squad: list});
+  assert.strictEqual(t.update(pos(38, [{account: ":d.5", pos: [0, 0, 50]}]), sq).state, "live");
+  assert.strictEqual(t.update(pos(38, []), sq).state, "stale");
+  assert.deepStrictEqual(t.update(pos(1099, []), sq), {state: "away"}, "a new map forgets the old spot");
+});
+
+test("no_position_yet", () => {
+  const t = C.tracker();
+  assert.deepStrictEqual(t.update(null, {commander: ":d.5", members: []}), {state: "away"});
+  assert.deepStrictEqual(t.update(null, null), {state: "none"});
+});
