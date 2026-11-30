@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/_sdk/axidps.js"></script>
+<script src="compass.js"></script>
+<style>
+  body { padding: 6px; width: 124px; box-sizing: border-box; text-align: center; }
+  svg { width: 104px; height: 104px; display: block; margin: 0 auto; overflow: visible; }
+  .ring { fill: var(--raise); stroke: var(--line-hi); stroke-width: 1.5; }
+  .tick { stroke: var(--faint, var(--dim)); stroke-width: 1.5; }
+  .ahead { fill: var(--dim); }
+  #arrow { fill: var(--accent); stroke: var(--bg); stroke-width: 1; transition: transform 120ms linear; transform-origin: 52px 52px; }
+  .stale #arrow, .off #arrow { fill: var(--dim); }
+  .off #arrow, .none #arrow, .self #arrow, .away #arrow { opacity: .25; }
+  .dist { font-size: calc(var(--fs) * 1.25); font-weight: 600; color: var(--title); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .note { color: var(--dim); font-size: calc(var(--fs) * 0.9); min-height: 1.2em; }
+  @media (prefers-reduced-motion: reduce) { #arrow { transition: none; } }
+</style>
+<div id="w" class="none">
+  <svg viewBox="0 0 104 104" aria-hidden="true">
+    <circle class="ring" cx="52" cy="52" r="48"/>
+    <path class="ahead" d="M52 1 l5 8 h-10 z"/>
+    <g id="ticks"></g>
+    <path id="arrow" d="M52 14 L66 62 L52 54 L38 62 Z"/>
+  </svg>
+  <div class="dist" id="dist">–</div>
+  <div class="note" id="note">No commander</div>
+</div>
+<script>
+  "use strict";
+  const T = window.tagCompass, track = T.tracker();
+  let settings = {}, squad = null, game = null, lastMarkers = "";
+  // The dial's ticks, every 45°.
+  document.getElementById("ticks").innerHTML = Array.from({length: 8}, (_, i) =>
+    `<line class="tick" x1="52" y1="6" x2="52" y2="${i % 2 ? 10 : 13}" transform="rotate(${i * 45} 52 52)"/>`).join("");
+
+  const wvwOk = () => !settings["wvw-only"] || (game && game.mode === "wvw");
+  const farther = () => (Number(settings.farther) || 0) * T.M_PER_UNIT;
+
+  function show(r) {
+    const w = document.getElementById("w"), dist = document.getElementById("dist"), note = document.getElementById("note");
+    let cls = r.state, d = "–", n = "";
+    if (!wvwOk()) { cls = "off"; n = "WvW only"; }
+    else if (r.state === "none") n = "No commander";
+    else if (r.state === "self") n = "You're the tag";
+    else if (r.state === "away") n = "Tag out of range";
+    else {
+      d = T.units(r.dist, settings.units);
+      const up = Math.abs(r.dy) > 5 ? `${r.dy > 0 ? "▲" : "▼"} ${T.units(Math.abs(r.dy), settings.units)}` : "";
+      if (r.dist < farther()) { cls = "off"; n = "On tag"; }
+      else n = r.state === "stale" ? "out of range" : up;
+      document.getElementById("arrow").style.transform = `rotate(${r.angle.toFixed(1)}deg)`;
+    }
+    w.className = cls;
+    if (dist.textContent !== d) dist.textContent = d;
+    if (note.textContent !== n) note.textContent = n;
+  }
+
+  function mark() {
+    if (typeof axidps.world !== "object") return;
+    const m = wvwOk() ? T.markers(squad, {down: settings.down !== false, dead: !!settings.dead, mine: !!settings.mine}) : [];
+    const key = JSON.stringify(m);
+    if (key === lastMarkers) return;
+    lastMarkers = key;
+    if (m.length) axidps.world.set(m); else axidps.world.clear();
+  }
+
+  axidps.on("settings", s => { settings = s || {}; lastMarkers = ""; mark(); });
+  axidps.on("game", g => { game = g; mark(); });
+  axidps.on("squad", s => { squad = s; mark(); });
+  axidps.on("position", p => { if (squad) show(track.update(p, squad)); });
+  axidps.ready(() => {
+    const ev = axidps.events || [];
+    if (!ev.includes("position") || !ev.includes("squad")) document.getElementById("note").textContent = "Needs a newer axidps";
+  });
+</script>

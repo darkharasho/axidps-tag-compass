@@ -1,0 +1,21 @@
+{
+  "id": "darkharasho.tag-compass",
+  "name": "Tag Compass",
+  "version": "0.1.0",
+  "author": "darkharasho",
+  "api": 1,
+  "permissions": ["position", "world", "squad", "game"],
+  "windows": [
+    {"id": "compass", "title": "Tag Compass", "entry": "compass.html", "open": true, "place": "beside-meter",
+     "description": "points to your commander, and marks downed squad mates",
+     "icon": "activity",
+     "settings": [
+       {"key": "farther", "type": "choice", "label": "Point when farther than (range)", "options": ["0", "600", "1200", "2500"], "default": "1200"},
+       {"key": "units", "type": "choice", "label": "Distance in", "options": ["game units", "metres"], "default": "game units"},
+       {"key": "down", "type": "toggle", "label": "Mark downed squad mates", "default": true},
+       {"key": "dead", "type": "toggle", "label": "Mark dead squad mates", "default": false},
+       {"key": "mine", "type": "toggle", "label": "Markers only for my group", "default": false},
+       {"key": "wvw-only", "type": "toggle", "label": "WvW only", "default": false}
+     ]}
+  ]
+}
