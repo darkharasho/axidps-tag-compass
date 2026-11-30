@@ -38,6 +38,11 @@ In the plugin's cog in the hub:
 
 The plugin has no network access and stores nothing but its settings.
 
+## Needs
+
+axidps 1.0.12 or later keeps the downed markers up to date while the compass window is closed.
+With an older axidps, keep the window open or a marker can stay after a revive.
+
 ## License
 
 MIT
