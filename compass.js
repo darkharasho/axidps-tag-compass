@@ -50,7 +50,11 @@
     let who = null, last = null, lastMap = null;
     return {
       update(position, squad) {
-        const cmd = squad && squad.commander;
+        let cmd = squad && squad.commander;
+        // The feed loses the commander for a while (out of range, respawning, axidps 1.0.14
+        // forgetting tags every 10 s): keep following them while they are in the squad.
+        const members = squad && Array.isArray(squad.members) ? squad.members : [];
+        if (!cmd && who && members.some(m => m.account === who)) cmd = who;
         if (!cmd) { who = null; last = null; return {state: "none"}; }
         if (cmd !== who) { who = cmd; last = null; }
         // A spot seen on another map means nothing here.
@@ -58,7 +62,7 @@
         if (map != null && map !== lastMap) { last = null; lastMap = map; }
         const list = position && Array.isArray(position.squad) ? position.squad : [];
         const mine = list.find(s => s.me);
-        if ((mine && mine.account === cmd) || (squad.members || []).some(m => m.me && m.account === cmd)) return {state: "self"};
+        if ((mine && mine.account === cmd) || members.some(m => m.me && m.account === cmd)) return {state: "self"};
         const seen = list.find(s => s.account === cmd);
         if (seen) last = seen.pos;
         const av = position && position.avatar && position.avatar.pos;

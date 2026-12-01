@@ -85,3 +85,40 @@ test("no_position_yet", () => {
   assert.deepStrictEqual(t.update(null, {commander: ":d.5", members: []}), {state: "away"});
   assert.deepStrictEqual(t.update(null, null), {state: "none"});
 });
+
+// axidps 1.0.14 sends `commander: null` while the tag is still up: it forgets tags on the
+// map re-push every 10 s, and while the commander is out of range or respawning.
+test("commander_kept_while_the_feed_drops_the_tag", () => {
+  const t = C.tracker();
+  const pos = (list) => ({map: 38, avatar: {pos: [0, 0, 0]}, camera: {front: [0, 0, 1]}, squad: list});
+  const rows = [member(":me.1", 1, "up", {me: true}), member(":d.5", 1, "up")];
+  assert.strictEqual(t.update(pos([{account: ":d.5", pos: [0, 0, 50]}]), {commander: ":d.5", members: rows}).state, "live");
+  let r = t.update(pos([{account: ":d.5", pos: [0, 0, 60]}]), {commander: null, members: rows});
+  assert.strictEqual(r.state, "live", "still pointing while in the squad");
+  assert.ok(near(r.dist, 60));
+  r = t.update(pos([]), {commander: null, members: [rows[0], member(":d.5", 1, "up", {here: false})]});
+  assert.strictEqual(r.state, "stale", "out of range: the last spot");
+  assert.ok(near(r.dist, 60));
+  assert.deepStrictEqual(t.update(pos([]), {commander: null, members: [rows[0]]}), {state: "none"}, "left the squad");
+});
+
+test("commander_handover_follows_the_new_tag", () => {
+  const t = C.tracker();
+  const pos = (list) => ({map: 38, avatar: {pos: [0, 0, 0]}, camera: {front: [0, 0, 1]}, squad: list});
+  const rows = [member(":me.1", 1, "up", {me: true}), member(":a.2", 1, "up"), member(":b.3", 2, "up")];
+  assert.strictEqual(t.update(pos([{account: ":a.2", pos: [0, 0, 50]}]), {commander: ":a.2", members: rows}).state, "live");
+  assert.strictEqual(t.update(pos([{account: ":a.2", pos: [0, 0, 50]}]), {commander: null, members: rows}).state, "live");
+  const both = [{account: ":a.2", pos: [0, 0, 50]}, {account: ":b.3", pos: [30, 0, 0]}];
+  const r = t.update(pos(both), {commander: ":b.3", members: rows});
+  assert.strictEqual(r.state, "live");
+  assert.ok(near(r.angle, 90) && near(r.dist, 30), "points to the new commander");
+  assert.strictEqual(t.update(pos(both), {commander: null, members: rows}).angle, r.angle, "and keeps them");
+});
+
+test("self_kept_while_the_feed_drops_the_tag", () => {
+  const t = C.tracker();
+  const rows = [member(":me.1", 1, "up", {me: true})];
+  const p = {map: 38, avatar: {pos: [0, 0, 0]}, camera: {front: [0, 0, 1]}, squad: [{account: ":me.1", me: true, pos: [0, 0, 0]}]};
+  assert.deepStrictEqual(t.update(p, {commander: ":me.1", members: rows}), {state: "self"});
+  assert.deepStrictEqual(t.update(p, {commander: null, members: rows}), {state: "self"});
+});

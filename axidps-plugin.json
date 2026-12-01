@@ -1,7 +1,7 @@
 {
   "id": "darkharasho.tag-compass",
   "name": "Tag Compass",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "darkharasho",
   "api": 1,
   "permissions": ["position", "world", "squad", "game"],
