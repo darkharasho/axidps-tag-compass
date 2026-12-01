@@ -3,8 +3,6 @@
 An [axidps](https://github.com/darkharasho/axidps) plugin that always points to your commander,
 and marks downed squad mates so you can find who needs a revive.
 
-![Tag Compass: the arrow pointing to the commander, 2,227 units away and 354 above you](media/compass.png)
-
 ## What it does
 
 - **Tag Compass** is a small dial whose arrow points to your squad's commander. Straight up means
