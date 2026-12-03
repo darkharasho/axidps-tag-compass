@@ -4,24 +4,13 @@
 <script src="compass.js"></script>
 <style>
   body { padding: 6px; width: 124px; box-sizing: border-box; text-align: center; }
-  svg { width: 104px; height: 104px; display: block; margin: 0 auto; overflow: visible; }
-  .ring { fill: var(--raise); stroke: var(--line-hi); stroke-width: 1.5; }
-  .tick { stroke: var(--faint, var(--dim)); stroke-width: 1.5; }
-  .ahead { fill: var(--dim); }
-  #arrow { fill: var(--accent); stroke: var(--bg); stroke-width: 1; transition: transform 120ms linear; transform-origin: 52px 52px; }
-  .stale #arrow, .off #arrow { fill: var(--dim); }
-  .off #arrow, .none #arrow, .self #arrow, .away #arrow { opacity: .25; }
+  /* The dial is drawn on a canvas: the overlay's engine (Servo) doesn't paint styled SVG reliably. */
+  #dial { width: 104px; height: 104px; display: block; margin: 0 auto; }
   .dist { font-size: calc(var(--fs) * 1.25); font-weight: 600; color: var(--title); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .note { color: var(--dim); font-size: calc(var(--fs) * 0.9); min-height: 1.2em; }
-  @media (prefers-reduced-motion: reduce) { #arrow { transition: none; } }
 </style>
 <div id="w" class="none">
-  <svg viewBox="0 0 104 104" aria-hidden="true">
-    <circle class="ring" cx="52" cy="52" r="48"/>
-    <path class="ahead" d="M52 1 l5 8 h-10 z"/>
-    <g id="ticks"></g>
-    <path id="arrow" d="M52 14 L66 62 L52 54 L38 62 Z"/>
-  </svg>
+  <canvas id="dial" width="104" height="104" aria-hidden="true"></canvas>
   <div class="dist" id="dist">–</div>
   <div class="note" id="note">No commander</div>
 </div>
@@ -29,16 +18,45 @@
   "use strict";
   const T = window.tagCompass, track = T.tracker();
   let settings = {}, squad = null, game = null, pos = null, lastMarkers = "";
-  // The dial's ticks, every 45°.
-  document.getElementById("ticks").innerHTML = Array.from({length: 8}, (_, i) =>
-    `<line class="tick" x1="52" y1="6" x2="52" y2="${i % 2 ? 10 : 13}" transform="rotate(${i * 45} 52 52)"/>`).join("");
+  // The dial: ring, a tick every 45°, the "ahead" mark at the top and the arrow turned by `angle`
+  // degrees (null: where it was last). Colours are the theme's, read each time (themes change).
+  let lastAngle = 0;
+  function dial(cls, angle) {
+    if (angle != null) lastAngle = angle;
+    const c = document.getElementById("dial"), dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(104 * dpr)) { c.width = c.height = Math.round(104 * dpr); }
+    const g = c.getContext && c.getContext("2d");
+    if (!g) return;
+    const css = getComputedStyle(document.documentElement);
+    const v = (name, fb) => (css.getPropertyValue(name) || "").trim() || fb;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, 104, 104);
+    g.beginPath(); g.arc(52, 52, 48, 0, Math.PI * 2);
+    g.fillStyle = v("--raise", "#232833"); g.fill();
+    g.lineWidth = 1.5; g.strokeStyle = v("--line-hi", "#4a5262"); g.stroke();
+    g.strokeStyle = v("--faint", v("--dim", "#8a93a3"));
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, r2 = i % 2 ? 42 : 39;
+      g.beginPath(); g.moveTo(52 + 46 * Math.sin(a), 52 - 46 * Math.cos(a));
+      g.lineTo(52 + r2 * Math.sin(a), 52 - r2 * Math.cos(a)); g.stroke();
+    }
+    g.beginPath(); g.moveTo(52, 1); g.lineTo(57, 9); g.lineTo(47, 9); g.closePath();
+    g.fillStyle = v("--dim", "#8a93a3"); g.fill();
+    g.save();
+    g.translate(52, 52); g.rotate(lastAngle * Math.PI / 180); g.translate(-52, -52);
+    g.globalAlpha = ["off", "none", "self", "away"].includes(cls) ? 0.25 : 1;
+    g.beginPath(); g.moveTo(52, 14); g.lineTo(66, 62); g.lineTo(52, 54); g.lineTo(38, 62); g.closePath();
+    g.fillStyle = cls === "stale" || cls === "off" ? v("--dim", "#8a93a3") : v("--accent", "#7aa2f7"); g.fill();
+    g.lineWidth = 1; g.strokeStyle = v("--bg", "#1b1f27"); g.stroke();
+    g.restore();
+  }
 
   const wvwOk = () => !settings["wvw-only"] || (game && game.mode === "wvw");
   const farther = () => (Number(settings.farther) || 0) * T.M_PER_UNIT;
 
   function show(r) {
     const w = document.getElementById("w"), dist = document.getElementById("dist"), note = document.getElementById("note");
-    let cls = r.state, d = "–", n = "";
+    let cls = r.state, d = "–", n = "", angle = null;
     if (!wvwOk()) { cls = "off"; n = "WvW only"; }
     else if (game && game.map_open) { cls = "off"; n = "Map open"; }
     else if (r.state === "none") n = "No commander";
@@ -49,9 +67,10 @@
       const up = Math.abs(r.dy) > 5 ? `${r.dy > 0 ? "▲" : "▼"} ${T.units(Math.abs(r.dy), settings.units)}` : "";
       if (r.dist < farther()) { cls = "off"; n = "On tag"; }
       else n = r.state === "stale" ? "out of range" : up;
-      document.getElementById("arrow").style.transform = `rotate(${r.angle.toFixed(1)}deg)`;
+      angle = r.angle;
     }
     w.className = cls;
+    dial(cls, angle);
     if (dist.textContent !== d) dist.textContent = d;
     if (note.textContent !== n) note.textContent = n;
   }
@@ -72,6 +91,9 @@
   axidps.on("game", g => { game = g; mark(); redraw(); });
   axidps.on("squad", s => { squad = s; mark(); redraw(); });
   axidps.on("position", p => { pos = p; redraw(); });
+  // The theme's colours are drawn into the dial: draw it again when they change.
+  axidps.on("look", () => dial(document.getElementById("w").className, null));
+  dial("none", 0);
   axidps.ready(() => {
     const ev = axidps.events || [];
     if (!ev.includes("position") || !ev.includes("squad")) document.getElementById("note").textContent = "Needs a newer axidps";
