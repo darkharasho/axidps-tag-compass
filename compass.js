@@ -55,6 +55,12 @@
         // forgetting tags every 10 s): keep following them while they are in the squad.
         const members = squad && Array.isArray(squad.members) ? squad.members : [];
         if (!cmd && who && members.some(m => m.account === who)) cmd = who;
+        // The tag is read from the markers of players loaded near you: a commander out of render
+        // range has none. The squad's leader is its commander, wherever they are.
+        if (!cmd) {
+          const lead = members.find(m => m.role === "commander" && m.account);
+          if (lead) cmd = lead.account;
+        }
         if (!cmd) { who = null; last = null; return {state: "none"}; }
         if (cmd !== who) { who = cmd; last = null; }
         // A spot seen on another map means nothing here.

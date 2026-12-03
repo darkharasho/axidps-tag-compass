@@ -122,3 +122,18 @@ test("self_kept_while_the_feed_drops_the_tag", () => {
   assert.deepStrictEqual(t.update(p, {commander: ":me.1", members: rows}), {state: "self"});
   assert.deepStrictEqual(t.update(p, {commander: null, members: rows}), {state: "self"});
 });
+
+// The tag is read from the game's markers, which only hold players loaded near you: a commander
+// out of render range has no tag in the feed, but the squad still lists them as its commander.
+test("squad_leader_out_of_range_is_the_commander", () => {
+  const t = C.tracker();
+  const pos = (list) => ({map: 38, avatar: {pos: [0, 0, 0]}, camera: {front: [0, 0, 1]}, squad: list});
+  const rows = [member(":me.1", 1, "up", {me: true}), member(":g.7", 1, "up", {role: "commander", here: false})];
+  assert.deepStrictEqual(t.update(pos([]), {commander: null, members: rows}), {state: "away"});
+  const r = t.update(pos([{account: ":g.7", pos: [0, 0, 80]}]), {commander: null, members: rows});
+  assert.strictEqual(r.state, "live", "points once they load in");
+  assert.ok(near(r.dist, 80));
+  const lead = [member(":me.1", 1, "up", {me: true, role: "commander"})];
+  assert.deepStrictEqual(t.update(pos([]), {commander: null, members: lead}), {state: "self"}, "you lead the squad");
+  assert.deepStrictEqual(C.tracker().update(pos([]), {commander: null, members: [rows[0]]}), {state: "none"});
+});
