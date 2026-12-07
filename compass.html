@@ -20,9 +20,14 @@
   let settings = {}, squad = null, game = null, pos = null, lastMarkers = "";
   // The dial: ring, a tick every 45°, the "ahead" mark at the top and the arrow turned by `angle`
   // degrees (null: where it was last). Colours are the theme's, read each time (themes change).
-  let lastAngle = 0;
-  function dial(cls, angle) {
+  // Drawn again only when what it shows changes (the arrow to the half degree): every position
+  // update would otherwise repaint it, and each repaint is a new overlay frame for the game.
+  let lastAngle = 0, drawn = "";
+  function dial(cls, angle, force) {
     if (angle != null) lastAngle = angle;
+    const key = cls + "|" + Math.round(lastAngle * 2) + "|" + (window.devicePixelRatio || 1);
+    if (key === drawn && !force) return;
+    drawn = key;
     const c = document.getElementById("dial"), dpr = window.devicePixelRatio || 1;
     if (c.width !== Math.round(104 * dpr)) { c.width = c.height = Math.round(104 * dpr); }
     const g = c.getContext && c.getContext("2d");
@@ -69,7 +74,7 @@
       else n = r.state === "stale" ? "out of range" : up;
       angle = r.angle;
     }
-    w.className = cls;
+    if (w.className !== cls) w.className = cls;
     dial(cls, angle);
     if (dist.textContent !== d) dist.textContent = d;
     if (note.textContent !== n) note.textContent = n;
@@ -92,7 +97,7 @@
   axidps.on("squad", s => { squad = s; mark(); redraw(); });
   axidps.on("position", p => { pos = p; redraw(); });
   // The theme's colours are drawn into the dial: draw it again when they change.
-  axidps.on("look", () => dial(document.getElementById("w").className, null));
+  axidps.on("look", () => dial(document.getElementById("w").className, null, true));
   dial("none", 0);
   axidps.ready(() => {
     const ev = axidps.events || [];
